@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Global Trade Flow Visualization</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body data-theme="dark">
+    <div id="app">
+      <header class="toolbar">
+        <label title="Disable a mode to simulate channel disruption">
+          Channel disruption
+          <div class="mode-toggles" id="mode-toggles">
+            <button type="button" class="mode-btn active" data-mode="Sea">Sea</button>
+            <button type="button" class="mode-btn active" data-mode="Air">Air</button>
+            <button type="button" class="mode-btn active" data-mode="Railway">Rail</button>
+          </div>
+        </label>
+        <label>
+          Product (HS2)
+          <select id="filter-product">
+            <option value="">All products</option>
+          </select>
+        </label>
+        <label>
+          From
+          <div class="country-picker" data-picker="from">
+            <button type="button" class="country-picker-trigger" id="filter-from-trigger">Any origin</button>
+            <div class="country-picker-menu" id="filter-from-menu">
+              <input id="filter-from-search" type="search" placeholder="Search origin country" autocomplete="off" />
+              <div class="country-picker-options" id="filter-from-options"></div>
+            </div>
+          </div>
+        </label>
+        <label>
+          To
+          <div class="country-picker" data-picker="to">
+            <button type="button" class="country-picker-trigger" id="filter-to-trigger">Any destination</button>
+            <div class="country-picker-menu" id="filter-to-menu">
+              <input id="filter-to-search" type="search" placeholder="Search destination country" autocomplete="off" />
+              <div class="country-picker-options" id="filter-to-options"></div>
+            </div>
+          </div>
+        </label>
+        <label>
+          Metric
+          <select id="filter-metric">
+            <option value="fob">FOB USD</option>
+            <option value="kg">Kilograms</option>
+          </select>
+        </label>
+        <label>
+          Top flows <span id="top-flows-val">35</span>
+          <input type="range" id="top-flows" min="1" max="1500" value="35" />
+        </label>
+        <label>
+          Theme
+          <select id="theme-select">
+            <option value="dark">Dark mode</option>
+            <option value="light">Light mode</option>
+          </select>
+        </label>
+        <button type="button" class="mode-btn" id="btn-clear">Clear filters</button>
+      </header>
+
+      <div class="main">
+        <div id="map-wrap">
+          <div class="loading" id="loading">Loading trade data…</div>
+          <p class="map-hint" id="map-hint">Drag to rotate, scroll to zoom, click any country to explore its trade flows</p>
+          <div id="map" aria-label="3D world trade globe"></div>
+          <div class="zoom-controls" aria-label="Globe zoom controls">
+            <button type="button" id="zoom-in" title="Zoom in">+</button>
+            <button type="button" id="recenter" title="Recenter globe">⌂</button>
+            <button type="button" id="zoom-out" title="Zoom out">-</button>
+          </div>
+          <button type="button" class="motion-toggle" id="motion-toggle" aria-pressed="false">
+            Pause routes
+          </button>
+          <div class="legend" id="legend">
+            <strong>Trade volume (FOB USD)</strong>
+            <div id="choropleth-legend"></div>
+            <hr style="border-color: var(--border); margin: 0.5rem 0" />
+            <div class="mode-legend">
+              <span><i class="mode-dot" style="background: var(--sea)"></i> Sea</span>
+              <span><i class="mode-dot" style="background: var(--air)"></i> Air</span>
+              <span><i class="mode-dot" style="background: var(--rail)"></i> Railway</span>
+            </div>
+            <div style="margin-top: 0.35rem"><i class="mode-dot" style="background: var(--destination)"></i> Selected destinations</div>
+            <div style="margin-top: 0.35rem; color: var(--muted)">Moving arrow width = trade volume</div>
+            <div style="margin-top: 0.2rem; color: var(--muted)">Country padding = trade volume bin</div>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div>
+            <h2 id="panel-country">Global overview</h2>
+            <p class="metric-big" id="panel-active-value">—</p>
+            <p style="color: var(--muted); margin: 0.25rem 0 0; font-size: 0.85rem">Active trade value</p>
+          </div>
+          <div class="tab-row">
+            <button type="button" class="active" data-tab="exports">Exports</button>
+            <button type="button" data-tab="imports">Imports</button>
+          </div>
+          <section class="disruption-summary" aria-label="Disruption simulator live stats">
+            <h3>Disruption simulator</h3>
+            <div class="risk-grid">
+              <div>
+                <span>Trade at risk</span>
+                <strong id="risk-trade">—</strong>
+              </div>
+              <div>
+                <span>Routes affected</span>
+                <strong id="risk-routes">—</strong>
+              </div>
+            </div>
+            <p class="risk-note" id="risk-note">Disable Sea, Air, or Rail to estimate exposure.</p>
+            <h4>Top exposed countries</h4>
+            <ul class="rank-list compact" id="risk-countries"></ul>
+          </section>
+          <div>
+            <h3 style="margin: 0 0 0.5rem; font-size: 0.95rem" id="panel-list-title">Top destinations</h3>
+            <ul class="rank-list" id="panel-rank-list"></ul>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="stats-bar">
+        <div><span>Selected trade</span><strong id="stat-selected">—</strong></div>
+        <div><span>Routes shown</span><strong id="stat-routes">0</strong></div>
+        <div><span>Top exporter</span><strong id="stat-top-exporter">—</strong></div>
+        <div><span>Top importer</span><strong id="stat-top-importer">—</strong></div>
+      </footer>
+    </div>
+
+    <div id="detail-overlay" role="dialog" aria-modal="true">
+      <div class="detail-card" id="detail-card">
+        <button type="button" class="detail-close" id="detail-close" aria-label="Close">×</button>
+        <h3 id="detail-title">Route detail</h3>
+        <div class="mode-tabs" id="detail-mode-tabs"></div>
+        <p id="detail-dominant"></p>
+        <p><strong>Total bilateral trade:</strong> <span id="detail-total">—</span></p>
+        <div class="share-bar" id="detail-share-bar"></div>
+        <h4>Trade impact if disrupted</h4>
+        <div class="impact-grid" id="detail-impact"></div>
+        <h4>Top products</h4>
+        <ul class="rank-list" id="detail-products"></ul>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+    <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.33.0/dist/globe.gl.min.js"></script>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
